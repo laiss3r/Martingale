@@ -1,0 +1,420 @@
+#<xml xmlns="http://www.w3.org/1999/xhtml" is_dbot="true" collection="false">
+  <!-- Variables for tracking trade parameters and market conditions -->
+  <variables>
+    <variable type="" id="_profit_id" islocal="false" iscloud="false">_profit (contract detail: profit)</variable>
+    <variable type="" id="_period_id" islocal="false" iscloud="false">_period</variable>
+    <variable type="" id="_candles_id" islocal="false" iscloud="false">_candles</variable>
+    <variable type="" id="_targetProfit_id" islocal="false" iscloud="false">_targetProfit (ex: 25)</variable>
+    <variable type="" id="_stopLoss_id" islocal="false" iscloud="false">_stopLoss (ex: 200)</variable>
+    <variable type="" id="_initialStake_id" islocal="false" iscloud="false">_initialStake (ex: 0.50)</variable>
+    <variable type="" id="_martingale_id" islocal="false" iscloud="false">_martingale (ex: 2.05)</variable>
+    <variable type="" id="_predict_id" islocal="false" iscloud="false">predict</variable>
+    <variable type="" id="_martingaleStep_id" islocal="false" iscloud="false">martingaleStep</variable>
+  </variables>
+
+  <!-- Trade Definition: Set up market, trade type, and duration -->
+  <block type="trade_definition" id="trade_def" x="0" y="0">
+    <statement name="TRADE_OPTIONS">
+      <block type="trade_definition_market" id="market_def" deletable="false" movable="false">
+        <field name="MARKET_LIST">synthetic_index</field>
+        <field name="SUBMARKET_LIST">random_index</field>
+        <field name="SYMBOL_LIST">R_100</field>
+        <next>
+          <block type="trade_definition_tradetype" id="tradetype_def" deletable="false" movable="false">
+            <field name="TRADETYPECAT_LIST">digits</field>
+            <field name="TRADETYPE_LIST">overunder</field>
+            <next>
+              <block type="trade_definition_contracttype" id="contracttype_def" deletable="false" movable="false">
+                <field name="TYPE_LIST">both</field>
+                <next>
+                  <block type="trade_definition_candleinterval" id="candleinterval_def" deletable="false" movable="false">
+                    <field name="CANDLEINTERVAL_LIST">60</field>
+                    <next>
+                      <block type="trade_definition_restartbuysell" id="restartbuysell_def" deletable="false" movable="false">
+                        <field name="TIME_MACHINE_ENABLED">FALSE</field>
+                        <next>
+                          <block type="trade_definition_restartonerror" id="restartonerror_def" deletable="false" movable="false">
+                            <field name="RESTARTONERROR">TRUE</field>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+
+    <!-- Initialization: Set up Martingale and initial prediction -->
+    <statement name="INITIALIZATION">
+      <block type="variables_set" id="set_targetProfit">
+        <field name="VAR" id="_targetProfit_id" variabletype="">_targetProfit (ex: 25)</field>
+        <value name="VALUE">
+          <block type="math_number" id="targetProfit_value">
+            <field name="NUM">25</field>
+          </block>
+        </value>
+        <next>
+          <block type="variables_set" id="set_stopLoss">
+            <field name="VAR" id="_stopLoss_id" variabletype="">_stopLoss (ex: 200)</field>
+            <value name="VALUE">
+              <block type="math_number" id="stopLoss_value">
+                <field name="NUM">200</field>
+              </block>
+            </value>
+            <next>
+              <block type="variables_set" id="set_initialStake">
+                <field name="VAR" id="_initialStake_id" variabletype="">_initialStake (ex: 0.50)</field>
+                <value name="VALUE">
+                  <block type="math_number" id="initialStake_value">
+                    <field name="NUM">0.50</field>
+                  </block>
+                </value>
+                <next>
+                  <block type="variables_set" id="set_martingale">
+                    <field name="VAR" id="_martingale_id" variabletype="">_martingale (ex: 2.05)</field>
+                    <value name="VALUE">
+                      <block type="math_number" id="martingale_value">
+                        <field name="NUM">2.05</field>
+                      </block>
+                    </value>
+                    <next>
+                      <block type="variables_set" id="set_predict">
+                        <field name="VAR" id="_predict_id" variabletype="">predict</field>
+                        <value name="VALUE">
+                          <block type="math_number" id="predict_value">
+                            <field name="NUM">5</field>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="variables_set" id="set_martingaleStep">
+                            <field name="VAR" id="_martingaleStep_id" variabletype="">martingaleStep</field>
+                            <value name="VALUE">
+                              <block type="math_number" id="martingaleStep_value">
+                                <field name="NUM">0</field>
+                              </block>
+                            </value>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+
+    <!-- Submarket: Define trade options with dynamic stake and prediction -->
+    <statement name="SUBMARKET">
+      <block type="trade_definition_tradeoptions" id="tradeoptions_def">
+        <mutation has_first_barrier="false" has_second_barrier="false" has_prediction="true"></mutation>
+        <field name="DURATIONTYPE_LIST">t</field>
+        <value name="DURATION">
+          <shadow type="math_number" id="duration_value">
+            <field name="NUM">1</field>
+          </shadow>
+        </value>
+        <value name="AMOUNT">
+          <shadow type="math_number" id="amount_default">
+            <field name="NUM">0.50</field>
+          </shadow>
+          <block type="math_arithmetic" id="stake_calc">
+            <field name="OP">MULTIPLY</field>
+            <value name="A">
+              <block type="variables_get" id="get_initialStake">
+                <field name="VAR" id="_initialStake_id" variabletype="">_initialStake (ex: 0.50)</field>
+              </block>
+            </value>
+            <value name="B">
+              <block type="math_single" id="martingale_multiply">
+                <field name="OP">POW</field>
+                <value name="NUM">
+                  <block type="variables_get" id="get_martingale">
+                    <field name="VAR" id="_martingale_id" variabletype="">_martingale (ex: 2.05)</field>
+                  </block>
+                </value>
+                <value name="NUM2">
+                  <block type="variables_get" id="get_martingaleStep">
+                    <field name="VAR" id="_martingaleStep_id" variabletype="">martingaleStep</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+          </block>
+        </value>
+        <value name="PREDICTION">
+          <shadow type="math_number_positive" id="predict_default">
+            <field name="NUM">5</field>
+          </shadow>
+          <block type="variables_get" id="get_predict">
+            <field name="VAR" id="_predict_id" variabletype="">predict</field>
+          </block>
+        </value>
+      </block>
+    </statement>
+  </block>
+
+  <!-- After Purchase: Analyze market conditions and adjust prediction -->
+  <block type="after_purchase" id="after_purchase_block" x="0" y="600">
+    <statement name="AFTERPURCHASE_STACK">
+      <block type="controls_if" id="check_result">
+        <mutation elseif="1"></mutation>
+        <value name="IF0">
+          <block type="contract_check_result" id="check_win">
+            <field name="CHECK_RESULT">win</field>
+          </block>
+        </value>
+        <statement name="DO0">
+          <!-- Reset Martingale step and stake after a win -->
+          <block type="variables_set" id="reset_martingaleStep">
+            <field name="VAR" id="_martingaleStep_id" variabletype="">martingaleStep</field>
+            <value name="VALUE">
+              <block type="math_number" id="martingaleStep_reset">
+                <field name="NUM">0</field>
+              </block>
+            </value>
+            <next>
+              <!-- Analyze market conditions using CHOP indicator -->
+              <block type="controls_if" id="market_conditions">
+                <mutation else="1"></mutation>
+                <value name="IF0">
+                  <block type="logic_operation" id="choppy_market">
+                    <field name="OP">AND</field>
+                    <value name="A">
+                      <block type="logic_compare" id="chop_high">
+                        <field name="OP">GT</field>
+                        <value name="A">
+                          <block type="procedures_callreturn" id="get_chop">
+                            <mutation name="getCHOP">
+                              <arg name="_period"></arg>
+                              <arg name="_candles"></arg>
+                            </mutation>
+                            <value name="ARG0">
+                              <block type="math_number" id="chop_period">
+                                <field name="NUM">14</field>
+                              </block>
+                            </value>
+                            <value name="ARG1">
+                              <block type="ohlc" id="candles_data">
+                                <field name="CANDLEINTERVAL_LIST">default</field>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                        <value name="B">
+                          <block type="math_number" id="chop_threshold_high">
+                            <field name="NUM">62</field>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="logic_compare" id="chop_low">
+                        <field name="OP">LT</field>
+                        <value name="A">
+                          <block type="procedures_callreturn" id="get_chop2">
+                            <mutation name="getCHOP">
+                              <arg name="_period"></arg>
+                              <arg name="_candles"></arg>
+                            </mutation>
+                            <value name="ARG0">
+                              <block type="math_number" id="chop_period2">
+                                <field name="NUM">14</field>
+                              </block>
+                            </value>
+                            <value name="ARG1">
+                              <block type="ohlc" id="candles_data2">
+                                <field name="CANDLEINTERVAL_LIST">default</field>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                        <value name="B">
+                          <block type="math_number" id="chop_threshold_low">
+                            <field name="NUM">38</field>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <!-- Choppy market: Predict higher volatility digits (e.g., 7 or 8) -->
+                  <block type="variables_set" id="set_predict_choppy">
+                    <field name="VAR" id="_predict_id" variabletype="">predict</field>
+                    <value name="VALUE">
+                      <block type="math_number" id="predict_choppy">
+                        <field name="NUM">7</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <statement name="ELSE">
+                  <!-- Trending market: Predict lower volatility digits (e.g., 5) -->
+                  <block type="variables_set" id="set_predict_trending">
+                    <field name="VAR" id="_predict_id" variabletype="">predict</field>
+                    <value name="VALUE">
+                      <block type="math_number" id="predict_trending">
+                        <field name="NUM">5</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </statement>
+        <value name="IF1">
+          <block type="contract_check_result" id="check_loss">
+            <field name="CHECK_RESULT">loss</field>
+          </block>
+        </value>
+        <statement name="DO1">
+          <!-- Increment Martingale step and alternate prediction -->
+          <block type="math_change" id="increment_martingaleStep">
+            <field name="VAR" id="_martingaleStep_id" variabletype="">martingaleStep</field>
+            <value name="DELTA">
+              <shadow type="math_number" id="martingaleStep_increment">
+                <field name="NUM">1</field>
+              </shadow>
+            </value>
+            <next>
+              <!-- Alternate prediction (e.g., from 7 to 3 or 5 to 8) -->
+              <block type="controls_if" id="alternate_prediction">
+                <value name="IF0">
+                  <block type="logic_compare" id="check_predict">
+                    <field name="OP">EQ</field>
+                    <value name="A">
+                      <block type="variables_get" id="get_predict_check">
+                        <field name="VAR" id="_predict_id" variabletype="">predict</field>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="math_number" id="predict_check_value">
+                        <field name="NUM">7</field>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="variables_set" id="set_predict_alternate">
+                    <field name="VAR" id="_predict_id" variabletype="">predict</field>
+                    <value name="VALUE">
+                      <block type="math_number" id="predict_alternate">
+                        <field name="NUM">3</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <next>
+                  <block type="controls_if" id="check_max_steps">
+                    <value name="IF0">
+                      <block type="logic_compare" id="max_steps_check">
+                        <field name="OP">GTE</field>
+                        <value name="A">
+                          <block type="variables_get" id="get_martingaleStep_check">
+                            <field name="VAR" id="_martingaleStep_id" variabletype="">martingaleStep</field>
+                          </block>
+                        </value>
+                        <value name="B">
+                          <block type="math_number" id="max_steps_value">
+                            <field name="NUM">9</field>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                    <statement name="DO0">
+                      <!-- Reset Martingale step if max steps reached -->
+                      <block type="variables_set" id="reset_martingaleStep_max">
+                        <field name="VAR" id="_martingaleStep_id" variabletype="">martingaleStep</field>
+                        <value name="VALUE">
+                          <block type="math_number" id="martingaleStep_reset_max">
+                            <field name="NUM">0</field>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+        <next>
+          <!-- Check profit/loss conditions -->
+          <block type="controls_if" id="check_profit_loss">
+            <mutation elseif="1"></mutation>
+            <value name="IF0">
+              <block type="logic_compare" id="check_targetProfit">
+                <field name="OP">GTE</field>
+                <value name="A">
+                  <block type="read_details" id="read_profit">
+                    <field name="DETAIL_INDEX">4</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="variables_get" id="get_targetProfit">
+                    <field name="VAR" id="_targetProfit_id" variabletype="">_targetProfit (ex: 25)</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="text_print" id="print_targetProfit">
+                <value name="TEXT">
+                  <shadow type="text" id="targetProfit_message">
+                    <field name="TEXT">Target Profit Reached. Stopping Bot.</field>
+                  </shadow>
+                </value>
+              </block>
+            </statement>
+            <value name="IF1">
+              <block type="logic_compare" id="check_stopLoss">
+                <field name="OP">LTE</field>
+                <value name="A">
+                  <block type="read_details" id="read_loss">
+                    <field name="DETAIL_INDEX">4</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="math_arithmetic" id="negate_stopLoss">
+                    <field name="OP">MULTIPLY</field>
+                    <value name="A">
+                      <block type="variables_get" id="get_stopLoss">
+                        <field name="VAR" id="_stopLoss_id" variabletype="">_stopLoss (ex: 200)</field>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="math_number" id="negative_one">
+                        <field name="NUM">-1</field>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO1">
+              <block type="text_print" id="print_stopLoss">
+                <value name="TEXT">
+                  <shadow type="text" id="stopLoss_message">
+                    <field name="TEXT">Stop Loss Reached. Stopping Bot.</field>
+                  </shadow>
+                </value>
+              </block>
+            </statement>
+            <next>
+              <block type="trade_again" id="trade_again_block">
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml> Martingale
